@@ -199,3 +199,14 @@ func TestLoad_WarningsAreSorted(t *testing.T) {
 		}
 	}
 }
+
+// A mapping with a non-string key would decode as map[any]any and slip
+// past the personal-key filter: it is refused, naming the file.
+func TestLoad_NonStringKeyIsAnError(t *testing.T) {
+	w := newWorld(t)
+	w.write(w.paths.Repo, "deploy:\n  providers:\n    ssh-compose:\n      ssh_key: r\n      1: x\n")
+	_, err := layered.Load(w.paths, layered.Rules{Personal: matches(sshKey)})
+	if err == nil || !strings.Contains(err.Error(), w.paths.Repo) {
+		t.Errorf("err = %v, want one naming %s", err, w.paths.Repo)
+	}
+}

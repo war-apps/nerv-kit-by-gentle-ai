@@ -64,7 +64,33 @@ func readLayer(path string) (map[string]any, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s: the top level is not a mapping", path)
 	}
+	if err := checkKeys(values, ""); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	return values, nil
+}
+
+// checkKeys refuses a mapping with a non-string key anywhere in value:
+// yaml.v3 decodes one as map[any]any, which the key filters would not
+// look inside, so a personal key beside it would slip through.
+func checkKeys(value any, path string) error {
+	switch v := value.(type) {
+	case map[string]any:
+		for key, item := range v {
+			if err := checkKeys(item, join(path, key)); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, item := range v {
+			if err := checkKeys(item, path+"[]"); err != nil {
+				return err
+			}
+		}
+	case map[any]any:
+		return fmt.Errorf("a key under %q is not a string", path)
+	}
+	return nil
 }
 
 // join appends key to the dotted path prefix.

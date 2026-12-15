@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 - yamldoc: the comment-preserving YAML document editor, moved from nerv (nerv and nerv-release held identical copies)
 - layered: three-layer configuration (global, repository, local `.ai-workflow/<tool>.local.yaml`): `Discover` (worktree-aware), `Load` (key-by-key merge, per-leaf sources, personal keys never taken from the repository file, repository-only keys), `Resolved.JSON` (secret-looking values redacted), `Save` to a chosen scope, `EnsureIgnored` (adds `.ai-workflow/*.local.yaml*` to `.gitignore`, covering backups), `Allowed` and `AskScope`

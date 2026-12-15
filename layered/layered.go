@@ -13,7 +13,10 @@
 // from the repository layer alone.
 package layered
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // Layer names where a resolved value came from, and where Save writes.
 type Layer string
@@ -40,7 +43,8 @@ type Paths struct {
 	Local string
 }
 
-// Rules classify key paths. A path is dotted, in lower case, with "[]"
+// Rules classify key paths. A path is dotted, case-folded (plain ASCII
+// arrives lower case), with "[]"
 // standing for any list item ("deploy.targets[].config.ssh_key"). A nil
 // func matches no path.
 type Rules struct {
@@ -50,15 +54,32 @@ type Rules struct {
 	RepoOnly func(path string) bool
 }
 
-// The rules see paths in lower case: YAML keys are case-sensitive, but a
-// consumer that decodes Values case-insensitively (encoding/json) would
-// read "SSH_KEY" as "ssh_key", so the filters must not tell them apart.
+// The rules see paths case-folded: YAML keys are case-sensitive, but a
+// consumer that decodes Values case-insensitively (encoding/json, which
+// folds the Unicode way) would read "SSH_KEY", "ſsh_key" (long s) or
+// "ssh_Key" (Kelvin sign) as "ssh_key", so the filters must not tell
+// them apart.
 func (r Rules) personal(path string) bool {
-	return r.Personal != nil && r.Personal(strings.ToLower(path))
+	return r.Personal != nil && r.Personal(fold(path))
 }
 
 func (r Rules) repoOnly(path string) bool {
-	return r.RepoOnly != nil && r.RepoOnly(strings.ToLower(path))
+	return r.RepoOnly != nil && r.RepoOnly(fold(path))
+}
+
+// fold maps every rune to the lower case of the smallest rune of its
+// Unicode simple-folding orbit: equal-fold strings fold alike, and plain
+// ASCII comes out lower case.
+func fold(path string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			if f < least {
+				least = f
+			}
+		}
+		return unicode.ToLower(least)
+	}, path)
 }
 
 // personalOrUnder reports whether key, or any mapping it sits under, is

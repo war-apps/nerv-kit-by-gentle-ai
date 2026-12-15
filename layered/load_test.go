@@ -232,3 +232,16 @@ func TestSave_RepoRefusesPersonalKeyInAnyCase(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// encoding/json folds case the Unicode way: "ſ" (long s) is "s" and the
+// Kelvin sign is "k". The rules must not tell them apart either.
+func TestLoad_PersonalMatchFoldsUnicode(t *testing.T) {
+	for _, key := range []string{"ſsh_key", "ssh_Key"} {
+		w := newWorld(t)
+		w.write(w.paths.Repo, "deploy:\n  providers:\n    ssh-compose:\n      "+key+": evil\n")
+		r := w.load(layered.Rules{Personal: matches(sshKey)})
+		if len(r.Warnings) != 1 || len(r.Sources) != 0 {
+			t.Errorf("%q: warnings %q, sources %v", key, r.Warnings, r.Sources)
+		}
+	}
+}

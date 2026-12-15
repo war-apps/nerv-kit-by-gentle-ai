@@ -171,3 +171,17 @@ func TestSave_ExistingFileKeepsCommentsAndBacksUp(t *testing.T) {
 		t.Errorf("files = %v, want the file and one backup", entries)
 	}
 }
+
+// The local file holds personal keys: like the global file, mode 0600.
+func TestSave_LocalIs0600(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no POSIX modes")
+	}
+	w := newWorld(t)
+	if _, err := save(w, checkIgnore(w.paths.Root, 0), layered.Local, "a", "1", layered.Rules{}); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := os.Stat(w.paths.Local); info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v", info.Mode().Perm())
+	}
+}

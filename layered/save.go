@@ -66,7 +66,8 @@ func EnsureIgnored(ctx context.Context, r runner.Runner, root string) (changed b
 // Save sets the dotted scalar key to value in the file of scope (Global,
 // Repo or Local), keeping the rest of the file byte for byte. It creates
 // the file when missing, backs up an existing one, and writes nothing when
-// the text does not change. A global file is written mode 0600. Repo and
+// the text does not change. The global and local files, which hold
+// personal keys, are written mode 0600. Repo and
 // Local need a repository (ErrNoRepository); Repo refuses a personal key
 // (ErrPersonalInRepo); Local first makes git ignore local files.
 func Save(ctx context.Context, r runner.Runner, p Paths, scope Layer, key, value string, rules Rules, now time.Time) (written bool, err error) {
@@ -88,7 +89,7 @@ func Save(ctx context.Context, r runner.Runner, p Paths, scope Layer, key, value
 			if _, err := EnsureIgnored(ctx, r, p.Root); err != nil {
 				return false, err
 			}
-			path = p.Local
+			path, mode = p.Local, 0o600
 		}
 	default:
 		return false, fmt.Errorf("unknown scope %q", scope)

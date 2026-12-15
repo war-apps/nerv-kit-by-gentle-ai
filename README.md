@@ -54,6 +54,17 @@ var cfg MyConfig
 found, err := aiworkflow.Load(path, &cfg)
 ```
 
+### `yamldoc`
+
+Edits a YAML configuration document in place while preserving its exact formatting (comments, blank lines, indentation, key order, EOL style). It works on text, never on the filesystem, and is a line-based editor, not a general YAML library.
+
+```go
+doc := yamldoc.Parse(text)
+doc.SetScalar("git.base_branch", "develop")
+branch, found := doc.Scalar("git.base_branch")
+out := doc.String()
+```
+
 ## Versioning
 
 nerv-kit releases `v0.x` tags until the three consumer CLIs (nerv, nerv-task, nerv-release) depend on it; expect breaking changes between minor versions during this period.

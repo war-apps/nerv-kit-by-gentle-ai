@@ -54,6 +54,35 @@ var cfg MyConfig
 found, err := aiworkflow.Load(path, &cfg)
 ```
 
+### `yamldoc`
+
+Edits a YAML configuration document in place while preserving its exact formatting (comments, blank lines, indentation, key order, EOL style). It works on text, never on the filesystem, and is a line-based editor, not a general YAML library.
+
+```go
+doc := yamldoc.Parse(text)
+doc.SetScalar("git.base_branch", "develop")
+branch, found := doc.Scalar("git.base_branch")
+out := doc.String()
+```
+
+### `layered`
+
+Resolves a tool's configuration from three layers, highest first: the local file `<root>/.ai-workflow/<tool>.local.yaml` (only on this machine), the repository file `<root>/.ai-workflow/<tool>.yaml` (committed) and the global file `<UserConfigDir>/ai-workflow/<tool>.yaml`.
+
+- Mappings merge key by key; a scalar or a list in a higher layer replaces the lower one whole.
+- A personal key (`Rules.Personal`) is never taken from the repository file: it is ignored with a warning that says to move it to the local or global file. A repository-only key (`Rules.RepoOnly`) is read from the repository file alone.
+- Key paths are dotted, with `[]` for any list item: `deploy.targets[].config.ssh_key`.
+- In a linked worktree without a local file, the main worktree's local file is used.
+- `Save` writes one key to the global, repository or local file, preserving its formatting; saving to the local file first adds `.ai-workflow/*.local.yaml*` (the local files and their backups) to the repository's `.gitignore` unless git already ignores it.
+- `Resolved.JSON` prints the values, their sources and the warnings, hiding any value whose key contains `password`, `passphrase`, `token`, `secret` or `credential`.
+
+```go
+p, err := layered.Discover(ctx, runner.ExecRunner{}, home, runtime.GOOS, "release", cwd)
+res, err := layered.Load(p, layered.Rules{Personal: isPersonal})
+scope, err := layered.AskScope(in, os.Stdout, layered.Allowed(initialized, isPersonal(key)), layered.Global)
+written, err := layered.Save(ctx, runner.ExecRunner{}, p, scope, key, value, rules, time.Now())
+```
+
 ## Versioning
 
 nerv-kit releases `v0.x` tags until the three consumer CLIs (nerv, nerv-task, nerv-release) depend on it; expect breaking changes between minor versions during this period.
@@ -67,4 +96,4 @@ go test ./...
 gofmt -l .   # must print nothing
 ```
 
-Packages do not import each other except `claudeplugin` → `runner`, `atomicfile` and `aiworkflow` → `atomicfile`.
+Packages do not import each other except `claudeplugin` → `runner`, `atomicfile`; `aiworkflow` → `atomicfile`; `layered` → `aiworkflow`, `atomicfile`, `runner`, `yamldoc`.

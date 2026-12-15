@@ -10,8 +10,9 @@ const redacted = "<redacted>"
 
 // JSON is r as {"values", "sources", "warnings"} (warnings omitted when
 // there are none), indented by two spaces. A value whose key contains
-// "password", "token" or "secret" (any case) prints as "<redacted>": the
-// output is meant for an agent's transcript.
+// "password", "passphrase", "token", "secret" or "credential" (any case)
+// prints as "<redacted>", a mapping or list under such a key included:
+// the output is meant for an agent's transcript.
 func (r Resolved) JSON() ([]byte, error) {
 	out := struct {
 		Values   any              `json:"values"`
@@ -27,6 +28,9 @@ func (r Resolved) JSON() ([]byte, error) {
 // redact returns a copy of value with secret-looking keys hidden; key is
 // the key value sits under.
 func redact(value any, key string) any {
+	if secretKey(key) {
+		return redacted
+	}
 	switch v := value.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(v))
@@ -41,14 +45,16 @@ func redact(value any, key string) any {
 		}
 		return out
 	default:
-		if secretKey(key) {
-			return redacted
-		}
 		return value
 	}
 }
 
 func secretKey(key string) bool {
 	k := strings.ToLower(key)
-	return strings.Contains(k, "password") || strings.Contains(k, "token") || strings.Contains(k, "secret")
+	for _, word := range []string{"password", "passphrase", "token", "secret", "credential"} {
+		if strings.Contains(k, word) {
+			return true
+		}
+	}
+	return false
 }

@@ -60,3 +60,23 @@ func TestJSON_Shape(t *testing.T) {
 		t.Errorf("warnings = %v", got)
 	}
 }
+
+// A mapping or list under a secret-looking key is hidden whole.
+func TestJSON_RedactsWholeSubtreesUnderSecretKeys(t *testing.T) {
+	r := layered.Resolved{Values: map[string]any{
+		"tokens":          []any{"a", "b"},
+		"secret":          map[string]any{"value": "x"},
+		"ssh_passphrase":  "p",
+		"git_credentials": "c",
+		"ssh_key":         "~/.ssh/id",
+	}}
+	v := decode(t, r)["values"].(map[string]any)
+	for _, key := range []string{"tokens", "secret", "ssh_passphrase", "git_credentials"} {
+		if v[key] != "<redacted>" {
+			t.Errorf("%s = %v, want <redacted>", key, v[key])
+		}
+	}
+	if v["ssh_key"] != "~/.ssh/id" {
+		t.Errorf("ssh_key = %v (a path, not a secret)", v["ssh_key"])
+	}
+}

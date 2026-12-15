@@ -13,6 +13,8 @@
 // from the repository layer alone.
 package layered
 
+import "strings"
+
 // Layer names where a resolved value came from, and where Save writes.
 type Layer string
 
@@ -38,9 +40,9 @@ type Paths struct {
 	Local string
 }
 
-// Rules classify key paths. A path is dotted, with "[]" standing for any
-// list item ("deploy.targets[].config.ssh_key"). A nil func matches no
-// path.
+// Rules classify key paths. A path is dotted, in lower case, with "[]"
+// standing for any list item ("deploy.targets[].config.ssh_key"). A nil
+// func matches no path.
 type Rules struct {
 	// Personal keys are read from the local and global layers only.
 	Personal func(path string) bool
@@ -48,8 +50,28 @@ type Rules struct {
 	RepoOnly func(path string) bool
 }
 
-func (r Rules) personal(path string) bool { return r.Personal != nil && r.Personal(path) }
-func (r Rules) repoOnly(path string) bool { return r.RepoOnly != nil && r.RepoOnly(path) }
+// The rules see paths in lower case: YAML keys are case-sensitive, but a
+// consumer that decodes Values case-insensitively (encoding/json) would
+// read "SSH_KEY" as "ssh_key", so the filters must not tell them apart.
+func (r Rules) personal(path string) bool {
+	return r.Personal != nil && r.Personal(strings.ToLower(path))
+}
+
+func (r Rules) repoOnly(path string) bool {
+	return r.RepoOnly != nil && r.RepoOnly(strings.ToLower(path))
+}
+
+// personalOrUnder reports whether key, or any mapping it sits under, is
+// personal.
+func (r Rules) personalOrUnder(key string) bool {
+	segments := strings.Split(key, ".")
+	for i := range segments {
+		if r.personal(strings.Join(segments[:i+1], ".")) {
+			return true
+		}
+	}
+	return false
+}
 
 // Resolved is the merged configuration.
 type Resolved struct {

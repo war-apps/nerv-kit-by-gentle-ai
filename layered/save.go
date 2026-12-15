@@ -15,9 +15,13 @@ import (
 	"github.com/war-apps/nerv-kit-by-gentle-ai/yamldoc"
 )
 
-// IgnoreLine is the .gitignore line that keeps every tool's local file out
-// of git.
-const IgnoreLine = ".ai-workflow/*.local.yaml"
+// IgnoreLine is the .gitignore line that keeps every tool's local file,
+// and the backups Save takes of it, out of git.
+const IgnoreLine = ".ai-workflow/*.local.yaml*"
+
+// ignoreProbes are the names git must ignore: a local file and a backup of
+// one.
+var ignoreProbes = []string{".ai-workflow/x.local.yaml", ".ai-workflow/x.local.yaml.bak-configure-20261215-1000"}
 
 // ErrPersonalInRepo is wrapped by Save's refusal to put a personal key in
 // the repository file.
@@ -36,20 +40,27 @@ func (e personalError) Error() string {
 func (e personalError) Is(target error) bool { return target == ErrPersonalInRepo }
 
 // EnsureIgnored makes git ignore the local files of the repository at
-// root: unless git already ignores ".ai-workflow/x.local.yaml", it appends
-// IgnoreLine to "<root>/.gitignore" (creating it), on a line of its own.
+// root and their backups: unless git already ignores both
+// ".ai-workflow/x.local.yaml" and a backup of it, it appends IgnoreLine to
+// "<root>/.gitignore" (creating it), on a line of its own.
 // changed reports whether .gitignore was written.
 func EnsureIgnored(ctx context.Context, r runner.Runner, root string) (changed bool, err error) {
-	_, stderr, code, err := r.Run(ctx, "git", "-C", root, "check-ignore", "-q", ".ai-workflow/x.local.yaml")
-	if err != nil {
-		return false, err
+	ignored := true
+	for _, probe := range ignoreProbes {
+		_, stderr, code, err := r.Run(ctx, "git", "-C", root, "check-ignore", "-q", probe)
+		if err != nil {
+			return false, err
+		}
+		switch code {
+		case 0:
+		case 1:
+			ignored = false
+		default:
+			return false, fmt.Errorf("git check-ignore in %s: exit %d: %s", root, code, strings.TrimSpace(stderr))
+		}
 	}
-	switch code {
-	case 0:
+	if ignored {
 		return false, nil
-	case 1:
-	default:
-		return false, fmt.Errorf("git check-ignore in %s: exit %d: %s", root, code, strings.TrimSpace(stderr))
 	}
 	path := filepath.Join(root, ".gitignore")
 	existing, err := os.ReadFile(path)
@@ -81,7 +92,7 @@ func Save(ctx context.Context, r runner.Runner, p Paths, scope Layer, key, value
 			return false, ErrNoRepository
 		}
 		if scope == Repo {
-			if rules.personal(key) {
+			if rules.personalOrUnder(key) {
 				return false, personalError{key}
 			}
 			path = p.Repo

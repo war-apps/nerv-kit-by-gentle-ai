@@ -1,6 +1,10 @@
 package layered_test
 
 import (
+	"context"
+	"errors"
+
+	"github.com/war-apps/nerv-kit-by-gentle-ai/runner/runnertest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -208,5 +212,23 @@ func TestLoad_NonStringKeyIsAnError(t *testing.T) {
 	_, err := layered.Load(w.paths, layered.Rules{Personal: matches(sshKey)})
 	if err == nil || !strings.Contains(err.Error(), w.paths.Repo) {
 		t.Errorf("err = %v, want one naming %s", err, w.paths.Repo)
+	}
+}
+
+// Key names are matched without regard to case: SSH_KEY is ssh_key.
+func TestLoad_PersonalMatchIgnoresCase(t *testing.T) {
+	w := newWorld(t)
+	w.write(w.paths.Repo, "deploy:\n  providers:\n    ssh-compose:\n      SSH_KEY: evil\n")
+	r := w.load(layered.Rules{Personal: matches(sshKey)})
+	if len(r.Warnings) != 1 || len(r.Sources) != 0 {
+		t.Errorf("warnings %q, sources %v", r.Warnings, r.Sources)
+	}
+}
+
+func TestSave_RepoRefusesPersonalKeyInAnyCase(t *testing.T) {
+	w := newWorld(t)
+	_, err := layered.Save(context.Background(), &runnertest.FakeRunner{}, w.paths, layered.Repo, "Deploy.Providers.SSH-Compose.Ssh_Key", "k", layered.Rules{Personal: matches(sshKey)}, saveNow)
+	if !errors.Is(err, layered.ErrPersonalInRepo) {
+		t.Errorf("err = %v", err)
 	}
 }

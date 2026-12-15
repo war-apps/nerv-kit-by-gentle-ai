@@ -51,7 +51,7 @@ func TestEnsureIgnored_AppendsOnItsOwnLine(t *testing.T) {
 	if err != nil || !changed {
 		t.Fatalf("changed %v, err %v", changed, err)
 	}
-	if got := read(t, filepath.Join(root, ".gitignore")); got != "bin\n.ai-workflow/*.local.yaml\n" {
+	if got := read(t, filepath.Join(root, ".gitignore")); got != "bin\n.ai-workflow/*.local.yaml*\n" {
 		t.Errorf(".gitignore = %q", got)
 	}
 }
@@ -61,7 +61,7 @@ func TestEnsureIgnored_CreatesFile(t *testing.T) {
 	if _, err := layered.EnsureIgnored(context.Background(), checkIgnore(root, 1), root); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, filepath.Join(root, ".gitignore")); got != ".ai-workflow/*.local.yaml\n" {
+	if got := read(t, filepath.Join(root, ".gitignore")); got != ".ai-workflow/*.local.yaml*\n" {
 		t.Errorf(".gitignore = %q", got)
 	}
 }
@@ -110,10 +110,10 @@ func TestSave_LocalEnsuresIgnoreThenWrites(t *testing.T) {
 	if _, err := save(w, r, layered.Local, sshKey, "k", layered.Rules{Personal: matches(sshKey)}); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Calls) != 1 || r.Calls[0].Args[2] != "check-ignore" {
+	if len(r.Calls) != 2 || r.Calls[0].Args[2] != "check-ignore" {
 		t.Errorf("git calls = %+v", r.Calls)
 	}
-	if got := read(t, filepath.Join(w.paths.Root, ".gitignore")); got != ".ai-workflow/*.local.yaml\n" {
+	if got := read(t, filepath.Join(w.paths.Root, ".gitignore")); got != ".ai-workflow/*.local.yaml*\n" {
 		t.Errorf(".gitignore = %q", got)
 	}
 	if got := read(t, w.paths.Local); got != "deploy:\n  providers:\n    ssh-compose:\n      ssh_key: k\n" {
@@ -183,5 +183,31 @@ func TestSave_LocalIs0600(t *testing.T) {
 	}
 	if info, _ := os.Stat(w.paths.Local); info.Mode().Perm() != 0o600 {
 		t.Errorf("mode = %v", info.Mode().Perm())
+	}
+}
+
+// Backups of the local file hold personal values too: the ignore rule must
+// cover them, so a .gitignore with only the old line is extended.
+func TestEnsureIgnored_CoversLocalBackups(t *testing.T) {
+	root := t.TempDir()
+	r := &runnertest.FakeRunner{Responses: map[string]runnertest.Response{
+		"git -C " + root + " check-ignore -q .ai-workflow/x.local.yaml":                             {ExitCode: 0},
+		"git -C " + root + " check-ignore -q .ai-workflow/x.local.yaml.bak-configure-20261215-1000": {ExitCode: 1},
+	}}
+	changed, err := layered.EnsureIgnored(context.Background(), r, root)
+	if err != nil || !changed {
+		t.Fatalf("changed %v, err %v", changed, err)
+	}
+	if got := read(t, filepath.Join(root, ".gitignore")); got != ".ai-workflow/*.local.yaml*\n" {
+		t.Errorf(".gitignore = %q", got)
+	}
+}
+
+// A key under a personal mapping is personal too.
+func TestSave_RepoRefusesAKeyUnderAPersonalMapping(t *testing.T) {
+	w := newWorld(t)
+	_, err := save(w, &runnertest.FakeRunner{}, layered.Repo, "identity.email", "e", layered.Rules{Personal: matches("identity")})
+	if !errors.Is(err, layered.ErrPersonalInRepo) {
+		t.Errorf("err = %v", err)
 	}
 }

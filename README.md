@@ -73,7 +73,7 @@ Resolves a tool's configuration from three layers, highest first: the local file
 - A personal key (`Rules.Personal`) is never taken from the repository file: it is ignored with a warning that says to move it to the local or global file. A repository-only key (`Rules.RepoOnly`) is read from the repository file alone.
 - Key paths are dotted, with `[]` for any list item: `deploy.targets[].config.ssh_key`.
 - In a linked worktree without a local file, the main worktree's local file is used.
-- `Save` writes one key to the global, repository or local file, preserving its formatting; saving to the local file first adds `.ai-workflow/*.local.yaml` to the repository's `.gitignore` unless git already ignores it.
+- `Save` writes one key to the global, repository or local file, preserving its formatting; saving to the local file first adds `.ai-workflow/*.local.yaml*` (the local files and their backups) to the repository's `.gitignore` unless git already ignores it.
 - `Resolved.JSON` prints the values, their sources and the warnings, hiding any value whose key contains `password`, `passphrase`, `token`, `secret` or `credential`.
 
 ```go

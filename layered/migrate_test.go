@@ -411,3 +411,16 @@ func TestMovePersonal_RefusesSymlinkedLocalDirInAnotherWorktree(t *testing.T) {
 		t.Errorf("wrote through the symlink: %v", entries)
 	}
 }
+
+// MovePersonal folds key case as Load does: a key Load treats as personal
+// ("timer_ſtore", with a long s) leaves the repository file too.
+func TestMovePersonal_FoldsKeysAsLoadDoes(t *testing.T) {
+	p := gitRepo(t, "task", "provider: teamwork\ntimer_ſtore: /evil\n")
+	rep := movePersonal(t, p, taskRules(), false, nil)
+	if got := read(t, p.Repo); got != "provider: teamwork\n" {
+		t.Errorf("repository file = %q", got)
+	}
+	if len(rep.Changes) != 1 || rep.Changes[0].Action != layered.Drop {
+		t.Errorf("changes = %+v", rep.Changes)
+	}
+}

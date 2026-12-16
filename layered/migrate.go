@@ -102,7 +102,7 @@ func MovePersonal(ctx context.Context, r runner.Runner, p Paths, rules Rules, no
 	if err != nil {
 		return MigrateReport{}, err
 	}
-	isPersonal := func(path []string) bool { return rules.Personal(strings.ToLower(strings.Join(path, "."))) }
+	isPersonal := func(path []string) bool { return rules.personal(strings.Join(path, ".")) }
 	var personal [][]string
 	var inLists []listKey
 	collectPersonal(repoMap, nil, false, isPersonal, &personal, &inLists)

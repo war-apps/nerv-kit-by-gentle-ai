@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- layered: `FoldDefaults` (moves a global file's `defaults:` block into its top level) and `MovePersonal` (moves the repository file's personal keys to the local file on a per-key yes; a key inside a list item is removed and reported), with their `MigrateReport`; moved from nerv-task so nerv, nerv-task and nerv-release share them. `MovePersonal` refuses a symlinked or git-tracked local file before writing
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

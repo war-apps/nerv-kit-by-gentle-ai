@@ -75,12 +75,14 @@ Resolves a tool's configuration from three layers, highest first: the local file
 - In a linked worktree without a local file, the main worktree's local file is used.
 - `Save` writes one key to the global, repository or local file, preserving its formatting; saving to the local file first adds `.ai-workflow/*.local.yaml*` (the local files and their backups) to the repository's `.gitignore` unless git already ignores it.
 - `Resolved.JSON` prints the values, their sources and the warnings, hiding any value whose key contains `password`, `passphrase`, `token`, `secret` or `credential`.
+- `FoldDefaults` moves a global file's old `defaults:` block into its top level (asking, through a callback, which value to keep on a conflict) and `MovePersonal` removes personal keys from the repository file, copying each to the local file only when a callback says yes; a personal key inside a list item is removed and reported, never copied. Both back up what they rewrite as `<file>.bak-migrate-<ts>` and offer a dry run.
 
 ```go
 p, err := layered.Discover(ctx, runner.ExecRunner{}, home, runtime.GOOS, "release", cwd)
 res, err := layered.Load(p, layered.Rules{Personal: isPersonal})
 scope, err := layered.AskScope(in, os.Stdout, layered.Allowed(initialized, isPersonal(key)), layered.Global)
 written, err := layered.Save(ctx, runner.ExecRunner{}, p, scope, key, value, rules, time.Now())
+rep, err := layered.MovePersonal(ctx, runner.ExecRunner{}, p, rules, time.Now(), dryRun, confirm)
 ```
 
 ## Versioning

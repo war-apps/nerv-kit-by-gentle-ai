@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- runner: `ExecRunner.Run` returns within 500ms of its context ending even when a process the command started still holds its output open (git's launcher on Windows); before, it blocked until that process exited, so a deadline did not hold
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

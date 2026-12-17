@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"time"
 )
 
 // Runner runs an external command and reports its captured output and
@@ -23,11 +24,19 @@ type Runner interface {
 // ExecRunner is the real Runner, backed by os/exec.
 type ExecRunner struct{}
 
+// waitDelay bounds how long Run waits for a cancelled command's output to
+// close. A process the command started (git's launcher on Windows starts
+// the real git) can outlive the kill and hold the pipes open; without a
+// bound, Run would block until it exits and the context's deadline would
+// not hold.
+const waitDelay = 500 * time.Millisecond
+
 // Run implements Runner by launching name via os/exec, capturing stdout
 // and stderr separately, and translating a non-zero exit into (exitCode,
 // nil error) rather than a Go error.
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) (stdout, stderr string, exitCode int, err error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.WaitDelay = waitDelay
 	var outBuf, errBuf bytes.Buffer
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf

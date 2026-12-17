@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- layered: `FoldDefaults` refuses a `defaults:` that is a scalar or a list (`<path>: defaults: is not a mapping: move its value by hand`) and leaves the file unchanged; before, it deleted the value without reporting it
+- runner: `ExecRunner.Run` returns within 500ms of its context ending even when a process the command started still holds its output open (git's launcher on Windows); before, it blocked until that process exited, so a deadline did not hold
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

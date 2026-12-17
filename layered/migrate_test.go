@@ -286,6 +286,46 @@ func TestFoldDefaults_MovesDefaultsToTopLevel(t *testing.T) {
 	}
 }
 
+// A defaults: that is not a mapping has no keys to fold: it is refused,
+// not deleted, and the file is left as it was.
+func TestFoldDefaults_RefusesNonMappingDefaults(t *testing.T) {
+	for name, body := range map[string]string{
+		"scalar": "provider: jira\ndefaults: teamwork\n",
+		"list":   "provider: jira\ndefaults:\n  - teamwork\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := foldFile(t, body)
+
+			_, err := layered.FoldDefaults(path, migrateNow, false, nil)
+			if err == nil || !strings.Contains(err.Error(), "defaults: is not a mapping") {
+				t.Fatalf("err = %v, want a refusal naming defaults:", err)
+			}
+			if got := read(t, path); got != body {
+				t.Errorf("global changed: %q", got)
+			}
+			if matches, _ := filepath.Glob(path + ".bak-migrate-*"); len(matches) != 0 {
+				t.Errorf("backups = %v", matches)
+			}
+		})
+	}
+}
+
+// An empty defaults: holds nothing, so it is still removed.
+func TestFoldDefaults_RemovesEmptyDefaults(t *testing.T) {
+	path := foldFile(t, "provider: jira\ndefaults:\n")
+
+	rep, err := layered.FoldDefaults(path, migrateNow, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, path); got != "provider: jira\n" {
+		t.Errorf("global = %q", got)
+	}
+	if len(rep.Changes) != 0 || len(rep.Written) != 1 {
+		t.Errorf("report = %+v", rep)
+	}
+}
+
 func TestFoldDefaults_ConflictWithoutAskKeepsTopLevel(t *testing.T) {
 	path := foldFile(t, "provider: jira\ndefaults:\n  provider: teamwork\n")
 

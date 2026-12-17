@@ -191,7 +191,8 @@ func MovePersonal(ctx context.Context, r runner.Runner, p Paths, rules Rules, no
 // values, ask decides (true takes the defaults: value); a nil ask keeps
 // the top-level value. Mappings on both sides are folded key by key. The
 // file is backed up as <file>.bak-migrate-<ts> and written mode 0600. A
-// missing file, or one without defaults:, is left alone.
+// missing file, or one without defaults:, is left alone; a defaults: that
+// is a scalar or a list is refused, the file unchanged.
 func FoldDefaults(path string, now time.Time, dryRun bool, ask func(key, top, def string) (bool, error)) (MigrateReport, error) {
 	doc, top, _, err := loadMapping(path)
 	if err != nil {
@@ -202,10 +203,15 @@ func FoldDefaults(path string, now time.Time, dryRun bool, ask func(key, top, de
 		return MigrateReport{}, nil
 	}
 	var rep MigrateReport
-	if defaults := top.Content[i+1]; defaults.Kind == yaml.MappingNode {
+	switch defaults := top.Content[i+1]; {
+	case defaults.Kind == yaml.MappingNode:
 		if err := foldDefaults(top, defaults, nil, ask, &rep); err != nil {
 			return MigrateReport{}, err
 		}
+	case defaults.Tag != "!!null":
+		// A scalar or list has no keys to fold; deleting it would lose
+		// the user's value without a word.
+		return MigrateReport{}, fmt.Errorf("%s: defaults: is not a mapping: move its value by hand", path)
 	}
 	top.Content = append(top.Content[:i], top.Content[i+2:]...)
 	if dryRun {

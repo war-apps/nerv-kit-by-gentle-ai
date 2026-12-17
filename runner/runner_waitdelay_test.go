@@ -2,8 +2,11 @@ package runner_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,7 +28,12 @@ func TestMain(m *testing.M) {
 		child.Env = append(os.Environ(), helperEnv+"=grandchild")
 		child.Stdout = os.Stdout
 		child.Stderr = os.Stderr
-		_ = child.Start()
+		if child.Start() == nil {
+			// The test kills the grandchild by this pid: left running,
+			// it would hold the test binary open past the test (Windows
+			// then cannot delete it).
+			fmt.Println(child.Process.Pid)
+		}
 		time.Sleep(10 * time.Second)
 		os.Exit(0)
 	case "grandchild":
@@ -47,8 +55,26 @@ func TestExecRunner_ReturnsSoonAfterCancelDespiteGrandchild(t *testing.T) {
 	defer cancel()
 
 	start := time.Now()
-	_, _, _, _ = runner.ExecRunner{}.Run(ctx, self, "-test.run=^$")
-	if elapsed := time.Since(start); elapsed > 5*time.Second {
+	stdout, _, _, _ := runner.ExecRunner{}.Run(ctx, self, "-test.run=^$")
+	elapsed := time.Since(start)
+	killGrandchild(t, stdout)
+	if elapsed > 5*time.Second {
 		t.Fatalf("Run returned after %s; want it within 5s of a 300ms deadline", elapsed)
 	}
+}
+
+// killGrandchild kills the grandchild whose pid the parent printed first
+// on stdout, and waits for it to exit.
+func killGrandchild(t *testing.T, stdout string) {
+	t.Helper()
+	pid, err := strconv.Atoi(strings.TrimSpace(strings.SplitN(stdout, "\n", 2)[0]))
+	if err != nil {
+		t.Fatalf("no grandchild pid in the parent's stdout %q", stdout)
+	}
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return
+	}
+	_ = p.Kill()
+	_, _ = p.Wait() // the grandchild is not ours on Unix: the error is expected there
 }
